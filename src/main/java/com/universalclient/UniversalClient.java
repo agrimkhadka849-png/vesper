@@ -22,7 +22,7 @@ public class UniversalClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		openGui = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 			"key.vesper.open_gui",
-			InputConstants.Type.KEYSYM,
+			InputConstants.Type.KEYBOARD,
 			InputConstants.KEY_RSHIFT,
 			KeyMapping.Category.register(id("vesper"))
 		));
