@@ -1,0 +1,27 @@
+{
+	"schemaVersion": 1,
+	"id": "universal-client",
+	"version": "${version}",
+	"name": "Vesper",
+	"description": "Utility client for anarchy servers and private worlds.",
+	"authors": [
+		"you"
+	],
+	"license": "CC0-1.0",
+	"icon": "assets/universal-client/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"com.universalclient.UniversalClient"
+		]
+	},
+	"mixins": [
+		"universal-client.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
