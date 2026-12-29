@@ -11,10 +11,13 @@ import net.minecraft.network.chat.Component;
 import java.util.*;
 
 public class ClickGui extends Screen {
-	private static final int WIN_W = 440, WIN_H = 270, SIDE = 92, HEAD = 30, PAD = 10;
-	private static final int ROW = 16, CARD_HEAD = 20;
-	private static final int BG = 0xF2050408, SIDE_BG = 0xFF0A0810, CARD = 0xFF100D18;
-	private static final int PURPLE = 0xFF9B5CFF, WHITE = 0xFFFFFFFF, MUTED = 0xFF8B849C;
+	// Change this one colour to recolour the whole menu. Format 0xAARRGGBB.
+	public static int ACCENT = 0xFFE5415A;
+
+	private static final int WIN_W = 460, WIN_H = 280, SIDE = 104, HEAD = 30, PAD = 10;
+	private static final int CARD_H = 28, ROW_H = 16, GAP = 5;
+	private static final int BG = 0xF2060408, SIDE_BG = 0xFF0B070A, CARD = 0xD0150C10, SUB = 0xE00E080B;
+	private static final int WHITE = 0xFFFFFFFF, MUTED = 0xFF9A8E94, OFF = 0xFF2E2529;
 
 	private static Category tab = Category.values()[0];
 	private static final Set<Module> open = new HashSet<>();
@@ -35,26 +38,33 @@ public class ClickGui extends Screen {
 	private int wx() { return (this.width - WIN_W) / 2; }
 	private int wy() { return (this.height - WIN_H) / 2; }
 
-	/** Walks every row of the selected tab. Stops early if the visitor returns true. */
+	/** Walks every row of the selected tab, top to bottom. Stops if the visitor returns true. */
 	private void walk(Visitor v) {
-		int left = wx() + SIDE + PAD;
-		int colW = (WIN_W - SIDE - PAD * 3) / 2;
-		int[] colY = {wy() + HEAD + PAD + scroll, wy() + HEAD + PAD + scroll};
+		int x = wx() + SIDE + PAD;
+		int w = WIN_W - SIDE - PAD * 2;
+		int y = wy() + HEAD + PAD + scroll;
 		for (Module m : Modules.ALL) {
 			if (m.category != tab) continue;
-			int c = colY[0] <= colY[1] ? 0 : 1;
-			int x = left + c * (colW + PAD);
-			int y = colY[c];
-			if (v.visit(m, null, x, y, colW, CARD_HEAD)) return;
-			y += CARD_HEAD;
+			if (v.visit(m, null, x, y, w, CARD_H)) return;
+			y += CARD_H;
 			if (open.contains(m)) {
 				for (Setting s : m.settings) {
-					if (v.visit(m, s, x, y, colW, ROW)) return;
-					y += ROW;
+					if (v.visit(m, s, x, y, w, ROW_H)) return;
+					y += ROW_H;
 				}
 			}
-			colY[c] = y + PAD;
+			y += GAP;
 		}
+	}
+
+	private int contentHeight() {
+		int h = 0;
+		for (Module m : Modules.ALL) {
+			if (m.category != tab) continue;
+			h += CARD_H + GAP;
+			if (open.contains(m)) h += ROW_H * m.settings.size();
+		}
+		return h;
 	}
 
 	@Override
@@ -68,58 +78,75 @@ public class ClickGui extends Screen {
 		if (sliding != null) slide(mouseX);
 
 		int x0 = wx(), y0 = wy();
-		// window and border
-		g.fill(x0 - 1, y0 - 1, x0 + WIN_W + 1, y0 + WIN_H + 1, 0xFF2A1450);
+		// window with a thin accent border
+		g.fill(x0 - 1, y0 - 1, x0 + WIN_W + 1, y0 + WIN_H + 1, (ACCENT & 0x00FFFFFF) | 0x66000000);
 		g.fill(x0, y0, x0 + WIN_W, y0 + WIN_H, BG);
 		g.fill(x0, y0, x0 + SIDE, y0 + WIN_H, SIDE_BG);
 
-		// logo: white text with a purple glow
-		String logo = "V  Vesper";
-		int lx = x0 + 12, ly = y0 + 11;
-		int glow = 0x669B5CFF;
-		g.text(font, logo, lx - 1, ly, glow, false);
-		g.text(font, logo, lx + 1, ly, glow, false);
-		g.text(font, logo, lx, ly - 1, glow, false);
-		g.text(font, logo, lx, ly + 1, glow, false);
-		g.text(font, logo, lx, ly, WHITE, false);
+		// floating dots
+		long t = System.currentTimeMillis();
+		for (int i = 0; i < 26; i++) {
+			int px = x0 + (int) ((i * 73L + t / (30 + (i % 3) * 15)) % WIN_W);
+			int py = y0 + (int) ((i * 41L + t / (45 + (i % 2) * 20)) % WIN_H);
+			g.fill(px, py, px + 2, py + 2, 0x55FFFFFF);
+		}
 
-		// tabs
+		// logo
+		g.fill(x0 + 8, y0 + 7, x0 + 24, y0 + 23, ACCENT);
+		g.text(font, "V", x0 + 13, y0 + 11, WHITE, false);
+		g.text(font, "Vesper", x0 + 30, y0 + 7, WHITE, false);
+		g.text(font, "Minecraft client", x0 + 30, y0 + 17, MUTED, false);
+
+		// header
+		g.text(font, "Vesper  >  Modules  >  " + tab.title, x0 + SIDE + PAD, y0 + 11, MUTED, false);
+
+		// tabs with a count of switched-on modules
 		int ty = y0 + HEAD + PAD;
 		for (Category c : Category.values()) {
 			boolean sel = c == tab;
 			if (sel) {
-				g.fill(x0 + 6, ty, x0 + SIDE - 6, ty + 20, 0xFF1A1428);
-				g.fill(x0 + 6, ty, x0 + 8, ty + 20, PURPLE);
+				g.fill(x0 + 6, ty, x0 + SIDE - 6, ty + 22, (ACCENT & 0x00FFFFFF) | 0x40000000);
+				g.fill(x0 + 6, ty, x0 + 8, ty + 22, ACCENT);
 			}
-			g.text(font, c.title, x0 + 16, ty + 6, sel ? WHITE : MUTED, false);
-			ty += 24;
+			g.text(font, c.title, x0 + 16, ty + 7, sel ? WHITE : MUTED, false);
+			int on = 0;
+			for (Module m : Modules.ALL) if (m.category == c && m.enabled) on++;
+			String n = String.valueOf(on);
+			int bx = x0 + SIDE - 26;
+			g.fill(bx, ty + 5, bx + 14, ty + 17, on > 0 ? ACCENT : OFF);
+			g.text(font, n, bx + 7 - font.width(n) / 2, ty + 7, WHITE, false);
+			ty += 26;
 		}
 
-		// cards, clipped to the window
-		int top = y0 + HEAD, bottom = y0 + WIN_H - 2;
+		// module cards; rows only partly in view are hidden
+		int top = y0 + HEAD, bottom = y0 + WIN_H - 4;
 		walk((m, s, x, y, w, h) -> {
-			if (y + h < top || y > bottom) return false;
+			if (y < top || y + h > bottom) return false;
 			if (s == null) {
 				g.fill(x, y, x + w, y + h, CARD);
-				if (m.enabled) g.fill(x, y, x + 2, y + h, PURPLE);
-				g.text(font, m.name, x + 8, y + 6, m.enabled ? WHITE : MUTED, false);
+				if (m.enabled) {
+					g.fill(x, y, x + w, y + h, (ACCENT & 0x00FFFFFF) | 0x30000000);
+					g.fill(x, y, x + w, y + 1, ACCENT);
+					g.fill(x, y + h - 1, x + w, y + h, ACCENT);
+				}
+				g.text(font, m.name, x + 10, y + 10, WHITE, false);
+				int pillX = x + w - 30;
 				String tag = binding == m ? "..." : m.keyName;
-				int pillX = x + w - 26;
-				if (!tag.isEmpty()) g.text(font, tag, pillX - font.width(tag) - 6, y + 6, MUTED, false);
-				g.fill(pillX, y + 6, pillX + 18, y + 14, m.enabled ? PURPLE : 0xFF2A2536);
-				int knob = m.enabled ? pillX + 11 : pillX + 1;
-				g.fill(knob, y + 7, knob + 6, y + 13, WHITE);
+				if (!tag.isEmpty()) g.text(font, tag, pillX - font.width(tag) - 8, y + 10, MUTED, false);
+				g.fill(pillX, y + 9, pillX + 22, y + 19, m.enabled ? ACCENT : OFF);
+				int knob = m.enabled ? pillX + 13 : pillX + 1;
+				g.fill(knob, y + 10, knob + 8, y + 18, WHITE);
 			} else {
-				g.fill(x, y, x + w, y + h, 0xFF0C0A12);
+				g.fill(x + 4, y, x + w - 4, y + h, SUB);
 				String value;
 				if (s.toggle) value = s.on() ? "on" : "off";
 				else value = s.step >= 1 ? String.valueOf((int) s.value) : String.format(Locale.ROOT, "%.2f", s.value);
 				if (!s.toggle) {
-					int fill = (int) ((s.value - s.min) / (s.max - s.min) * w);
-					g.fill(x, y + h - 2, x + fill, y + h, PURPLE);
+					int fill = (int) ((s.value - s.min) / (s.max - s.min) * (w - 8));
+					g.fill(x + 4, y + h - 2, x + 4 + fill, y + h, ACCENT);
 				}
-				g.text(font, s.name, x + 8, y + 4, WHITE, false);
-				g.text(font, value, x + w - font.width(value) - 6, y + 4, s.toggle && s.on() ? PURPLE : MUTED, false);
+				g.text(font, s.name, x + 12, y + 4, WHITE, false);
+				g.text(font, value, x + w - font.width(value) - 12, y + 4, s.toggle && s.on() ? ACCENT : MUTED, false);
 			}
 			return false;
 		});
@@ -143,20 +170,20 @@ public class ClickGui extends Screen {
 		int button = click.button();
 		int x0 = wx(), y0 = wy();
 
-		// tabs
 		int ty = y0 + HEAD + PAD;
 		for (Category c : Category.values()) {
-			if (in(mx, my, x0 + 6, ty, SIDE - 12, 20)) {
+			if (in(mx, my, x0 + 6, ty, SIDE - 12, 22)) {
 				tab = c;
 				scroll = 0;
 				return true;
 			}
-			ty += 24;
+			ty += 26;
 		}
 
-		// cards
+		int top = y0 + HEAD, bottom = y0 + WIN_H - 4;
 		boolean[] handled = {false};
 		walk((m, s, x, y, w, h) -> {
+			if (y < top || y + h > bottom) return false;
 			if (!in(mx, my, x, y, w, h)) return false;
 			handled[0] = true;
 			if (s == null) {
@@ -168,8 +195,8 @@ public class ClickGui extends Screen {
 				s.value = s.on() ? 0 : 1;
 			} else {
 				sliding = s;
-				slideX = x;
-				slideW = w;
+				slideX = x + 4;
+				slideW = w - 8;
 				slide(mx);
 			}
 			return true;
@@ -186,7 +213,9 @@ public class ClickGui extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
-		scroll = Math.min(0, scroll + (int) (vertical * 14));
+		int view = WIN_H - HEAD - PAD * 2;
+		int min = -Math.max(0, contentHeight() - view);
+		scroll = Math.max(min, Math.min(0, scroll + (int) (vertical * 16)));
 		return true;
 	}
 
@@ -201,6 +230,10 @@ public class ClickGui extends Screen {
 				binding.keyName = InputConstants.getKey(input).getDisplayName().getString();
 			}
 			binding = null;
+			return true;
+		}
+		if (input.key() == InputConstants.KEY_RSHIFT) {
+			onClose();
 			return true;
 		}
 		return super.keyPressed(input);
